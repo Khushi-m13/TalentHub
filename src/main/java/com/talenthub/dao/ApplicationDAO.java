@@ -1,0 +1,13 @@
+package com.talenthub.dao;
+import com.talenthub.entity.Application;
+import com.talenthub.util.DBUtil;
+import java.sql.*;import java.util.*;
+public class ApplicationDAO {
+    public boolean apply(int candidateId,int jobId){String sql="INSERT INTO application(candidate_id,job_id,application_status) VALUES(?,?, 'Applied')";try(Connection c=DBUtil.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setInt(1,candidateId);p.setInt(2,jobId);return p.executeUpdate()>0;}catch(SQLException e){e.printStackTrace();return false;}}
+    public List<Application> byCandidate(int candidateId){return query("SELECT a.*,j.job_title,j.location FROM application a JOIN job j ON a.job_id=j.job_id WHERE a.candidate_id=? ORDER BY a.application_id DESC",candidateId);}
+    public List<Application> byRecruiter(int recruiterId){String sql="SELECT a.*,u.full_name,u.email,j.job_title,j.location FROM application a JOIN candidate c ON a.candidate_id=c.candidate_id JOIN users u ON c.user_id=u.user_id JOIN job j ON a.job_id=j.job_id WHERE j.recruiter_id=? ORDER BY a.application_id DESC";return queryRecruiter(sql,recruiterId);}
+    public boolean updateStatus(int id,String status){if(!Arrays.asList("Applied","Shortlisted","Rejected","Selected").contains(status))return false;try(Connection c=DBUtil.getConnection();PreparedStatement p=c.prepareStatement("UPDATE application SET application_status=? WHERE application_id=?")){p.setString(1,status);p.setInt(2,id);return p.executeUpdate()>0;}catch(SQLException e){e.printStackTrace();return false;}}
+    private List<Application> query(String sql,int id){List<Application> l=new ArrayList<Application>();try(Connection c=DBUtil.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setInt(1,id);try(ResultSet r=p.executeQuery()){while(r.next())l.add(base(r));}}catch(SQLException e){e.printStackTrace();}return l;}
+    private List<Application> queryRecruiter(String sql,int id){List<Application> l=new ArrayList<Application>();try(Connection c=DBUtil.getConnection();PreparedStatement p=c.prepareStatement(sql)){p.setInt(1,id);try(ResultSet r=p.executeQuery()){while(r.next()){Application a=base(r);a.setCandidateName(r.getString("full_name"));a.setCandidateEmail(r.getString("email"));l.add(a);}}}catch(SQLException e){e.printStackTrace();}return l;}
+    private Application base(ResultSet r)throws SQLException{Application a=new Application();a.setApplicationId(r.getInt("application_id"));a.setCandidateId(r.getInt("candidate_id"));a.setJobId(r.getInt("job_id"));a.setApplicationStatus(r.getString("application_status"));a.setJobTitle(r.getString("job_title"));a.setLocation(r.getString("location"));return a;}
+}
